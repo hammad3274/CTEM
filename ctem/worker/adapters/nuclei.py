@@ -159,17 +159,35 @@ class NucleiAdapter(ScannerAdapter):
 
         if self.binary_available("nuclei") and not opts.get("simulate"):
             try:
-                cmd = ["nuclei", "-u", target, "-jsonl", "-silent", "-nc"]
-                await self.emit_log(log, f"[Nuclei] Executing: {' '.join(cmd)}")
-                _, stdout_text, _ = await self.run_subprocess(cmd, timeout=240, log=log)
-                findings = self.parse_jsonl_output(stdout_text, default_target=target)
+                nuclei_target = target if "://" in target else f"http://{target}"
+                cmd = [
+                    "nuclei",
+                    "-u",
+                    nuclei_target,
+                    "-jsonl",
+                    "-silent",
+                    "-nc",
+                    "-timeout",
+                    "10",
+                    "-retries",
+                    "1",
+                ]
+                await self.emit_log(log, f"[Nuclei] Executing LIVE scan: {' '.join(cmd)}")
+                rc, stdout_text, stderr_text = await self.run_subprocess(
+                    cmd, timeout=240, log=log
+                )
+                findings = self.parse_jsonl_output(stdout_text, default_target=nuclei_target)
+                await self.emit_log(
+                    log,
+                    f"[Nuclei] LIVE scan completed (rc={rc}) with {len(findings)} finding(s).",
+                )
                 return AdapterExecutionResult(
                     scanner=self.scanner_name,
                     findings=findings,
                     raw_output_summary={"mode": "cli_live", "count": len(findings)},
                 )
             except Exception as exc:
-                await self.emit_log(log, f"[Nuclei] CLI fallback ({exc})")
+                await self.emit_log(log, f"[Nuclei] Live scan fallback ({exc})")
 
         sample_jsonl = self.build_sample_jsonl(target)
         findings = self.parse_jsonl_output(sample_jsonl, default_target=target)

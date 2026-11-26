@@ -14,11 +14,16 @@ from app.core.config import settings
 from app.core.security import hash_password
 from app.db.models import User, UserRole
 from app.db.session import AsyncSessionLocal, get_db
-from app.routers import assets, auth, dashboard, findings, scans, scope
+from app.routers import assets, auth, dashboard, findings, scans, scheduler, scope, tickets
 from app.services.intel_sync import IntelSyncService
+from app.services.scan_orchestrator import register_ticket_closer_hook
+from app.services.ticket_service import _scan_orchestrator_ticket_closer
 
 logging.basicConfig(level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO))
 logger = logging.getLogger("ctem.api")
+
+# Register Phase 4 TicketService auto-close hook with Phase 3 ScanOrchestrator
+register_ticket_closer_hook(_scan_orchestrator_ticket_closer)
 
 
 async def bootstrap_platform_state() -> None:
@@ -84,6 +89,9 @@ app.include_router(assets.router, prefix=settings.API_V1_STR)
 app.include_router(scope.router, prefix=settings.API_V1_STR)
 app.include_router(scans.router, prefix=settings.API_V1_STR)
 app.include_router(findings.router, prefix=settings.API_V1_STR)
+app.include_router(tickets.router, prefix=settings.API_V1_STR)
+app.include_router(tickets.validations_router, prefix=settings.API_V1_STR)
+app.include_router(scheduler.router, prefix=settings.API_V1_STR)
 app.include_router(dashboard.router, prefix=settings.API_V1_STR)
 app.include_router(scans.ws_router)
 

@@ -3,7 +3,7 @@ services:
   # Core Infrastructure Services (Default 4GB-Friendly Profile)
   # ===========================================================================
   postgres:
-    image: postgres:16-alpine
+    image: mirror.gcr.io/library/postgres:16-alpine
     container_name: ctem-postgres
     restart: unless-stopped
     environment:
@@ -23,7 +23,7 @@ services:
       - ctem-net
 
   redis:
-    image: redis:7-alpine
+    image: mirror.gcr.io/library/redis:7-alpine
     container_name: ctem-redis
     restart: unless-stopped
     ports:
@@ -42,6 +42,7 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile
+      network: host
     container_name: ctem-api
     restart: unless-stopped
     env_file:
@@ -71,6 +72,7 @@ services:
     build:
       context: ./worker
       dockerfile: Dockerfile
+      network: host
     container_name: ctem-worker
     restart: unless-stopped
     env_file:
@@ -96,6 +98,7 @@ services:
     build:
       context: ./ui
       dockerfile: Dockerfile
+      network: host
     container_name: ctem-ui
     restart: unless-stopped
     env_file:

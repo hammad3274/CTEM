@@ -43,7 +43,7 @@ celery_app.conf.update(
         },
         "scheduled-asset-scans-dispatcher": {
             "task": "ctem.dispatch_scheduled_asset_scans",
-            "schedule": crontab(minute="*/15"),
+            "schedule": crontab(minute="*"),
         },
     },
 )
@@ -57,7 +57,13 @@ def run_scan_job_task(
 ) -> Dict[str, Any]:
     """Celery task executing a single ScanJob via ScanOrchestrator."""
     from app.db.session import AsyncSessionLocal
-    from app.services.scan_orchestrator import ScanOrchestrator
+    from app.services.scan_orchestrator import (
+        ScanOrchestrator,
+        register_ticket_closer_hook,
+    )
+    from app.services.ticket_service import _scan_orchestrator_ticket_closer
+
+    register_ticket_closer_hook(_scan_orchestrator_ticket_closer)
 
     async def _run() -> Dict[str, Any]:
         async with AsyncSessionLocal() as db:
@@ -91,32 +97,16 @@ def sync_threat_intel_task() -> Dict[str, Any]:
 
 @celery_app.task(name="ctem.dispatch_scheduled_asset_scans")
 def dispatch_scheduled_asset_scans_task() -> Dict[str, Any]:
-    """Periodic Celery task checking assets with `schedule_cron` configured and triggering scans."""
-    from sqlalchemy import select
-    from app.db.models import Asset, ScanJob, ScanJobStatus
+    """Periodic Celery task evaluating per-asset `schedule_cron` and triggering scans (T4.3)."""
     from app.db.session import AsyncSessionLocal
-    from app.services.scan_orchestrator import ScanOrchestrator
+    from app.services.scan_orchestrator import register_ticket_closer_hook
+    from app.services.scheduler import PlatformSchedulerService
+    from app.services.ticket_service import _scan_orchestrator_ticket_closer
+
+    register_ticket_closer_hook(_scan_orchestrator_ticket_closer)
 
     async def _run() -> Dict[str, Any]:
-        dispatched = 0
         async with AsyncSessionLocal() as db:
-            assets = (
-                await db.execute(select(Asset).where(Asset.schedule_cron.is_not(None)))
-            ).scalars().all()
-            for asset in assets:
-                if not asset.schedule_cron or not asset.schedule_cron.strip():
-                    continue
-                for scanner_name in asset.enabled_scanners or ["nuclei"]:
-                    job = ScanJob(
-                        asset_id=asset.id,
-                        scanner=scanner_name,
-                        status=ScanJobStatus.queued,
-                        summary={"logs": []},
-                    )
-                    db.add(job)
-                    await db.flush()
-                    await ScanOrchestrator.execute_scan_job(db, job.id)
-                    dispatched += 1
-        return {"dispatched_jobs": dispatched}
+            return await PlatformSchedulerService.dispatch_scheduled_scans(db)
 
     return asyncio.run(_run())

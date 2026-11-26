@@ -27,19 +27,19 @@
 - [x] **T3.7** Add Redis pub/sub live scan log streaming over WebSockets (`/ws/scans/{job_id}`).
 
 ## Phase 4: Validation & Closed-Loop Ticketing
-- [ ] **T4.1** Build `/api/v1/findings/{id}/validate` endpoint supporting `validated`, `false_positive`, and `accepted_risk` with evidence file upload.
-- [ ] **T4.2** Build `TicketService` (GitHub Issues adapter + Jira-ready interface): auto-create ticket on `validated`, prevent duplicates, and auto-close ticket when a rescan marks the finding `fixed`.
-- [ ] **T4.3** Implement built-in worker scheduler for per-asset cron schedules and daily EPSS/KEV sync.
+- [x] **T4.1** Build `/api/v1/findings/{id}/validate` endpoint supporting `validated`, `false_positive`, and `accepted_risk` with evidence file upload.
+- [x] **T4.2** Build `TicketService` (GitHub Issues adapter + Jira-ready interface): auto-create ticket on `validated`, prevent duplicates, and auto-close ticket when a rescan marks the finding `fixed`.
+- [x] **T4.3** Implement built-in worker scheduler for per-asset cron schedules and daily EPSS/KEV sync.
 
 ## Phase 5: Custom Client-Ready Frontend (`ui/`)
-- [ ] **T5.1** Scaffold React + TypeScript + Vite + Tailwind CSS app with dark/light theme and sidebar navigation.
-- [ ] **T5.2** Build **Executive Dashboard** (KPI cards: Active Exposures, P1 Queue, KEV Count, % Validated, MTTR, and exposure trend chart).
-- [ ] **T5.3** Build **Assets & Scope** page (add/edit targets, change IPs/ports dynamically, manage `business_context` tags, trigger scans, view live scan logs).
-- [ ] **T5.4** Build **Prioritized Risk Queue** (grouped by CVE/exposure, showing Risk Score breakdown pills: CVSS, EPSS, KEV, Business Multiplier, QoD).
-- [ ] **T5.5** Build **Validation Workbench** drawer/page (raw scanner evidence viewer, proof upload, one-click `Validate` / `False Positive`, linked ticket badge).
-- [ ] **T5.6** Build **Tickets, Audit Log & Settings** views.
+- [x] **T5.1** Scaffold React + TypeScript + Vite + Tailwind CSS app with dark/light theme and sidebar navigation.
+- [x] **T5.2** Build **Executive Dashboard** (KPI cards: Active Exposures, P1 Queue, KEV Count, % Validated, MTTR, and exposure trend chart).
+- [x] **T5.3** Build **Assets & Scope** page (add/edit targets, change IPs/ports dynamically, manage `business_context` tags, trigger scans, view live scan logs).
+- [x] **T5.4** Build **Prioritized Risk Queue** (grouped by CVE/exposure, showing Risk Score breakdown pills: CVSS, EPSS, KEV, Business Multiplier, QoD).
+- [x] **T5.5** Build **Validation Workbench** drawer/page (raw scanner evidence viewer, proof upload, one-click `Validate` / `False Positive`, linked ticket badge).
+- [x] **T5.6** Build **Tickets, Audit Log & Settings** views.
 
 ## Phase 6: Verification & Portability Testing
-- [ ] **T6.1** Verify core stack (`docker compose up -d`) runs cleanly without OpenVAS on a 4 GB host, and full stack (`--profile openvas`) runs on an 8 GB+ host.
-- [ ] **T6.2** Run IP-change test: change an asset's IP/port in the UI, rescan, and assert **0 duplicate findings** are created.
-- [ ] **T6.3** Run end-to-end closed-loop test: Discover → Prioritize → Validate → Auto-create GitHub Issue → Remediate & Rescan → Auto-close Issue.
+- [x] **T6.1** Verify core stack (`docker compose up -d`) runs cleanly without OpenVAS on a 4 GB host, and full stack (`--profile openvas`) runs on an 8 GB+ host.
+- [x] **T6.2** Run IP-change test: change an asset's IP/port in the UI, rescan, and assert **0 duplicate findings** are created.
+- [x] **T6.3** Run end-to-end closed-loop test: Discover → Prioritize → Validate → Auto-create GitHub Issue → Remediate & Rescan → Auto-close Issue.

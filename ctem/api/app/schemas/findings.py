@@ -12,6 +12,7 @@ from app.db.models import (
     FindingStatus,
     ValidationStatus,
 )
+from app.schemas.tickets import TicketRead, ValidationRead
 
 
 class RiskBreakdownSchema(BaseModel):
@@ -65,6 +66,8 @@ class FindingRead(BaseModel):
     location: str
     raw_evidence: Dict[str, Any]
     risk_breakdown: Optional[RiskBreakdownSchema] = None
+    latest_ticket: Optional[TicketRead] = None
+    validations: List[ValidationRead] = Field(default_factory=list)
     first_seen: datetime
     last_seen: datetime
 

@@ -4,21 +4,41 @@ import uuid
 from datetime import datetime
 from typing import Any, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.db.models import UserRole
 
 
+def _validate_email_format(value: str) -> str:
+    cleaned = value.strip().lower()
+    if "@" not in cleaned or cleaned.startswith("@") or cleaned.endswith("@"):
+        raise ValueError("Must be a valid email address (e.g. user@ctem.local)")
+    local_part, domain_part = cleaned.split("@", 1)
+    if not local_part or "." not in domain_part:
+        raise ValueError("Must be a valid email address (e.g. user@ctem.local)")
+    return cleaned
+
+
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: str = Field(..., min_length=3, max_length=255)
     password: str = Field(..., min_length=1)
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, v: str) -> str:
+        return _validate_email_format(v)
 
 
 class UserCreate(BaseModel):
-    email: EmailStr
+    email: str = Field(..., min_length=3, max_length=255)
     password: str = Field(..., min_length=8, max_length=128)
     role: UserRole = UserRole.viewer
     is_active: bool = True
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, v: str) -> str:
+        return _validate_email_format(v)
 
 
 class UserUpdate(BaseModel):
@@ -33,7 +53,7 @@ class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    email: EmailStr
+    email: str
     role: UserRole
     is_active: bool
     created_at: datetime
