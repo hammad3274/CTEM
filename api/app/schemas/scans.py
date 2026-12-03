@@ -20,6 +20,10 @@ class ScanTriggerRequest(BaseModel):
         default=True,
         description="Execute scan inline within the async worker loop (or set false to enqueue only)",
     )
+    run_async: bool = Field(
+        default=False,
+        description="Launch scan in an async background task and return immediately for live WebSocket streaming",
+    )
     options: Optional[Dict[str, Any]] = Field(
         default=None,
         description="Optional adapter overrides or raw scanner report payload",

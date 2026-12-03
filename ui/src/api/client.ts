@@ -305,8 +305,12 @@ export const ctemApi = {
     apiRequest<AuditLogEntry[]>(`/auth/audit-logs?limit=${limit}`),
 
   // Dashboard
-  getDashboardSummary: () =>
-    apiRequest<DashboardSummary>("/dashboard/summary"),
+  getDashboardSummary: (assetId?: string) =>
+    apiRequest<DashboardSummary>(
+      assetId
+        ? `/dashboard/summary?asset_id=${encodeURIComponent(assetId)}`
+        : "/dashboard/summary"
+    ),
 
   // Assets & Scope Guard
   listAssets: () => apiRequest<Asset[]>("/assets"),
@@ -371,6 +375,7 @@ export const ctemApi = {
     asset_id: string;
     scanners?: string[];
     run_inline?: boolean;
+    run_async?: boolean;
     options?: Record<string, unknown>;
   }) =>
     apiRequest<ScanJob[]>("/scans", {

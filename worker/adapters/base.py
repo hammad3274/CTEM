@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import abc
 import asyncio
+import os
 import shutil
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Dict, List, Optional
@@ -76,6 +77,14 @@ class ScannerAdapter(abc.ABC):
     @staticmethod
     def binary_available(binary_name: str) -> bool:
         return shutil.which(binary_name) is not None
+
+    @staticmethod
+    def allow_simulated_fallback(options: Optional[Dict[str, Any]] = None) -> bool:
+        """Only allow simulated sample findings when explicitly requested via options or env var."""
+        opts = options or {}
+        if "simulate" in opts:
+            return bool(opts["simulate"])
+        return os.getenv("ALLOW_SIMULATED_FALLBACK", "false").strip().lower() == "true"
 
     @staticmethod
     async def run_subprocess(

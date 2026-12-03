@@ -56,6 +56,7 @@ class Settings(BaseSettings):
 
     # Scope Guard
     ALLOW_PRIVATE_LAB_SCANS: bool = True
+    ALLOW_SIMULATED_FALLBACK: bool = False
     RFC1918_CIDRS: str = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
     LOOPBACK_CIDRS: str = "127.0.0.0/8,::1/128"
 

@@ -82,12 +82,30 @@ class GitHubIssuesAdapter(TicketProviderAdapter):
                 "X-GitHub-Api-Version": "2022-11-28",
             }
             try:
-                async with httpx.AsyncClient(timeout=12.0) as client:
+                async with httpx.AsyncClient(timeout=15.0) as client:
                     resp = await client.post(
                         url,
                         headers=headers,
                         json={"title": title, "body": body, "labels": labels},
                     )
+                    if resp.status_code in (403, 422):
+                        logger.warning(
+                            "GitHub API create with labels returned %s: %s — retrying without labels",
+                            resp.status_code,
+                            resp.text,
+                        )
+                        resp = await client.post(
+                            url,
+                            headers=headers,
+                            json={"title": title, "body": body},
+                        )
+                    if resp.status_code >= 400:
+                        logger.warning(
+                            "GitHub API error %s for %s: %s",
+                            resp.status_code,
+                            url,
+                            resp.text,
+                        )
                     resp.raise_for_status()
                     data = resp.json()
                     issue_num = str(data.get("number") or seq_number)
