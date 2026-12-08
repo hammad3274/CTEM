@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.audit import record_audit_log
 from app.core.config import settings
 from app.db.models import Asset, ScanJob, ScanJobStatus
+from app.db.session import AsyncSessionLocal
 from app.services.intel_sync import IntelSyncService
 from app.services.scan_orchestrator import ScanOrchestrator
 
@@ -101,6 +103,61 @@ class PlatformSchedulerService:
 
     _last_tick_at: Optional[datetime] = None
     _last_intel_sync_at: Optional[datetime] = None
+    _last_locked_minute: Optional[str] = None
+
+    @classmethod
+    async def try_acquire_minute_lock(cls, eval_time: datetime) -> bool:
+        """
+        Ensure only one scheduler runner (API background loop or Celery worker)
+        dispatches cron jobs for a given UTC minute.
+        """
+        minute_key = eval_time.astimezone(timezone.utc).strftime("%Y%m%d%H%M")
+        if cls._last_locked_minute == minute_key:
+            return False
+
+        redis_key = f"ctem:scheduler:minute:{minute_key}"
+        try:
+            import redis.asyncio as aioredis
+
+            client = aioredis.from_url(settings.REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
+            try:
+                acquired = await client.set(redis_key, "1", nx=True, ex=55)
+            finally:
+                await client.aclose()
+            if not acquired:
+                return False
+        except Exception as exc:
+            logger.debug("Redis scheduler lock unavailable (falling back to local guard): %s", exc)
+
+        cls._last_locked_minute = minute_key
+        return True
+
+    @classmethod
+    async def _run_job_background(
+        cls,
+        job_id: uuid.UUID,
+        actor_id: Optional[uuid.UUID] = None,
+    ) -> None:
+        async with AsyncSessionLocal() as bg_db:
+            try:
+                await ScanOrchestrator.execute_scan_job(
+                    bg_db,
+                    job_id,
+                    actor_id=actor_id,
+                )
+            except Exception as exc:
+                logger.exception("Scheduled scan job %s failed: %s", job_id, exc)
+
+    @classmethod
+    async def _run_jobs_parallel(
+        cls,
+        job_ids: List[uuid.UUID],
+        actor_id: Optional[uuid.UUID] = None,
+    ) -> None:
+        await asyncio.gather(
+            *(cls._run_job_background(jid, actor_id=actor_id) for jid in job_ids),
+            return_exceptions=True,
+        )
 
     @classmethod
     async def dispatch_scheduled_scans(
@@ -110,6 +167,7 @@ class PlatformSchedulerService:
         now: Optional[datetime] = None,
         force_all_scheduled: bool = False,
         actor_id: Optional[uuid.UUID] = None,
+        run_async: bool = False,
     ) -> Dict[str, Any]:
         eval_time = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
         cls._last_tick_at = eval_time
@@ -119,7 +177,7 @@ class PlatformSchedulerService:
         ).scalars().all()
 
         matched_assets: List[str] = []
-        created_job_ids: List[str] = []
+        created_jobs: List[ScanJob] = []
 
         for asset in assets:
             cron_expr = (asset.schedule_cron or "").strip()
@@ -139,13 +197,9 @@ class PlatformSchedulerService:
                 )
                 db.add(job)
                 await db.flush()
-                job = await ScanOrchestrator.execute_scan_job(
-                    db,
-                    job.id,
-                    actor_id=actor_id,
-                )
-                created_job_ids.append(str(job.id))
+                created_jobs.append(job)
 
+        created_job_ids = [str(j.id) for j in created_jobs]
         summary = {
             "evaluated_at": eval_time.isoformat(),
             "scheduled_assets_checked": len(assets),
@@ -154,7 +208,7 @@ class PlatformSchedulerService:
             "dispatched_job_ids": created_job_ids,
         }
 
-        if created_job_ids:
+        if created_jobs:
             await record_audit_log(
                 db,
                 actor_id=actor_id,
@@ -163,6 +217,18 @@ class PlatformSchedulerService:
                 metadata=summary,
             )
             await db.commit()
+
+            if run_async:
+                asyncio.create_task(
+                    cls._run_jobs_parallel([j.id for j in created_jobs], actor_id=actor_id)
+                )
+            else:
+                for job in created_jobs:
+                    await ScanOrchestrator.execute_scan_job(
+                        db,
+                        job.id,
+                        actor_id=actor_id,
+                    )
 
         return summary
 
@@ -175,6 +241,7 @@ class PlatformSchedulerService:
         force_all_scheduled: bool = False,
         run_intel_if_due: bool = True,
         actor_id: Optional[uuid.UUID] = None,
+        run_async: bool = False,
     ) -> Dict[str, Any]:
         """Run one scheduler evaluation cycle for both per-asset cron scans and daily EPSS/KEV sync."""
         eval_time = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
@@ -183,6 +250,7 @@ class PlatformSchedulerService:
             now=eval_time,
             force_all_scheduled=force_all_scheduled,
             actor_id=actor_id,
+            run_async=run_async,
         )
 
         intel_result: Optional[Dict[str, Any]] = None
@@ -199,6 +267,47 @@ class PlatformSchedulerService:
             "intel_sync_summary": intel_result,
             "scans": scan_result,
         }
+
+    @classmethod
+    async def run_background_loop(cls) -> None:
+        """
+        Built-in minute-aligned background cron ticker inside the API process.
+        Runs automatically so scheduled asset scans execute reliably even without Celery Beat.
+        """
+        logger.info("Starting built-in CTEM background cron scheduler loop")
+        while True:
+            try:
+                now = datetime.now(timezone.utc)
+                # Sleep until 1 second past the start of the next minute
+                sleep_seconds = max(1.0, 61.0 - (now.second + now.microsecond / 1_000_000.0))
+                await asyncio.sleep(sleep_seconds)
+
+                tick_time = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+                if not await cls.try_acquire_minute_lock(tick_time):
+                    continue
+
+                async with AsyncSessionLocal() as db:
+                    result = await cls.tick(
+                        db,
+                        now=tick_time,
+                        force_all_scheduled=False,
+                        run_intel_if_due=True,
+                        run_async=True,
+                    )
+                dispatched = result.get("scans", {}).get("dispatched_jobs_count", 0)
+                if dispatched:
+                    logger.info(
+                        "Scheduled cron tick at %s dispatched %d scan job(s) for assets: %s",
+                        tick_time.isoformat(),
+                        dispatched,
+                        result["scans"].get("matched_assets", []),
+                    )
+            except asyncio.CancelledError:
+                logger.info("Stopping built-in CTEM background cron scheduler loop")
+                raise
+            except Exception as exc:
+                logger.warning("Background scheduler tick error (will retry next minute): %s", exc)
+                await asyncio.sleep(5.0)
 
     @classmethod
     async def get_status(cls, db: AsyncSession) -> Dict[str, Any]:

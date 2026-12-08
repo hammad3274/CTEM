@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CTEM Platform (v2) — Project Completion & Technical Submission Report</title>
+  <style>
+    :root {
+      --navy: #0f172a;
+      --slate: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --bg-soft: #f8fafc;
+      --accent: #0284c7;
+      --accent-dark: #0369a1;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 28px 18px 60px;
+      background: #e2e8f0;
+      color: var(--navy);
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.58;
+      font-size: 13.5px;
+    }
+
+    .toolbar {
+      max-width: 940px;
+      margin: 0 auto 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--navy);
+      color: #f8fafc;
+      padding: 12px 18px;
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+    }
+
+    .toolbar span {
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .btn-print {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 9px 16px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-print:hover { background: var(--accent-dark); }
+
+    .page {
+      max-width: 940px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      overflow: hidden;
+    }
+
+    .cover {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #0c4a6e 100%);
+      color: #ffffff;
+      padding: 40px 46px 34px;
+      border-bottom: 4px solid var(--accent);
+    }
+
+    .cover-badge {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    .cover h1 {
+      margin: 0 0 8px;
+      font-size: 27px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.22;
+    }
+
+    .cover .subtitle {
+      margin: 0 0 22px;
+      color: #cbd5e1;
+      font-size: 14.5px;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .meta-item label {
+      display: block;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+      margin-bottom: 2px;
+    }
+
+    .meta-item div {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #f8fafc;
+      word-break: break-word;
+    }
+
+    .content {
+      padding: 34px 46px 44px;
+    }
+
+    h2 {
+      margin: 28px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--border);
+      color: var(--navy);
+      font-size: 17px;
+      font-weight: 750;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h2:first-child { margin-top: 0; }
+
+    h2 .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--navy);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    h3 {
+      margin: 16px 0 8px;
+      font-size: 14px;
+      color: var(--accent-dark);
+    }
+
+    p { margin: 0 0 10px; color: var(--slate); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 16px 0 18px;
+    }
+
+    .kpi-card {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .kpi-card .val {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .kpi-card .lbl {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .callout {
+      background: #f0f9ff;
+      border-left: 4px solid var(--accent);
+      padding: 12px 16px;
+      border-radius: 0 8px 8px 0;
+      margin: 12px 0 16px;
+      color: #0c4a6e;
+    }
+
+    .formula-box {
+      background: var(--navy);
+      color: #f8fafc;
+      border-radius: 8px;
+      padding: 14px 18px;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 13px;
+      text-align: center;
+      margin: 12px 0 16px;
+      border: 1px solid #1e293b;
+    }
+
+    .arch-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 16px 18px;
+      border-radius: 8px;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      overflow-x: auto;
+      white-space: pre;
+      margin: 12px 0 16px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 18px;
+      font-size: 12.5px;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: var(--navy);
+      text-align: left;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      font-weight: 700;
+    }
+
+    td {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--slate);
+    }
+
+    tr:nth-child(even) td { background: #fafcff; }
+
+    code {
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 11.5px;
+    }
+
+    pre.cmd {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 12px;
+      overflow-x: auto;
+      margin: 8px 0 14px;
+      color: var(--navy);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-done { background: var(--green-bg); color: var(--green); border: 1px solid #a7f3d0; }
+    .badge-p1 { background: var(--red-bg); color: var(--red); border: 1px solid #fecaca; }
+    .badge-p2 { background: var(--amber-bg); color: var(--amber); border: 1px solid #fde68a; }
+    .badge-p3 { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .badge-p4 { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+
+    ul, ol { margin: 6px 0 14px; padding-left: 20px; color: var(--slate); }
+    li { margin-bottom: 5px; }
+
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 18px 46px 26px;
+      background: var(--bg-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .page-break { page-break-before: always; break-before: page; }
+
+    @media print {
+      body { background: #fff; padding: 0; font-size: 11.5px; }
+      .toolbar { display: none !important; }
+      .page { box-shadow: none; border-radius: 0; max-width: 100%; }
+      .cover { -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 28px 32px 24px; }
+      .content { padding: 22px 32px 26px; }
+      .formula-box, .arch-box, th, .badge, .kpi-card, .callout {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      table, .kpi-grid, .callout, .formula-box, .arch-box { break-inside: avoid; }
+      h2 { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span><strong>Senior Review Copy</strong> — Open in Chrome/Edge and click Print to save as a clean PDF.</span>
+    <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+
+  <div class="page">
+    <header class="cover">
+      <div class="cover-badge">Technical Project Submission Report</div>
+      <h1>Portable Continuous Threat Exposure Management (CTEM) Platform v2</h1>
+      <p class="subtitle">End-to-End Implementation of Gartner's 5-Stage CTEM Lifecycle: Scope &rarr; Discover &rarr; Prioritize &rarr; Validate &rarr; Mobilize</p>
+
+      <div class="meta-grid">
+        <div class="meta-item">
+          <label>Submission Date</label>
+          <div>December 8, 2026</div>
+        </div>
+        <div class="meta-item">
+          <label>Repository</label>
+          <div>github.com/hammad3274/CTEM</div>
+        </div>
+        <div class="meta-item">
+          <label>Delivery Status</label>
+          <div>Phases 1–6 Complete (T1.1 – T6.3)</div>
+        </div>
+        <div class="meta-item">
+          <label>Backend &amp; Workers</label>
+          <div>FastAPI, Python 3.12 (uv), PostgreSQL 16, Redis 7, Celery</div>
+        </div>
+        <div class="meta-item">
+          <label>Frontend &amp; Proxy</label>
+          <div>React 18, TypeScript, Tailwind CSS, Nginx</div>
+        </div>
+        <div class="meta-item">
+          <label>Deployment Footprint</label>
+          <div>4 GB Core Docker Profile (+ Optional 8 GB OpenVAS)</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <h2><span class="sec-num">1</span> Executive Summary</h2>
+      <p>
+        The <strong>CTEM Platform (v2)</strong> is a 100% portable, client-ready Continuous Threat Exposure Management platform designed to eliminate static vulnerability-scanning limitations, duplicate findings caused by changing IP addresses/ports, CVSS-only alert fatigue, and disconnected manual ticketing.
+      </p>
+      <p>
+        Built from the ground up with its own custom React + Tailwind executive console (zero DefectDojo UI dependency), the platform integrates <strong>9 real security scanners</strong>, an immutable UUID-anchored asset registry, a default-deny <strong>Scope Guard</strong>, an explainable <strong>FIRST EPSS + CISA KEV + Business Context</strong> prioritization engine, a <strong>Human Validation Workbench</strong> with proof upload, continuous per-asset cron scheduling, and <strong>closed-loop GitHub Issues / Jira ticketing</strong>.
+      </p>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="val">9 Scanners</div>
+          <div class="lbl">100% Real Live Adapters</div>
+        </div>
+        <div class="kpi-card">
+          <div class="val">0 Duplicates</div>
+          <div class="lbl">IP/Port-Resilient Fingerprinting</div>
+        </div>
+        <div class="kpi-card">
+          <div class="val">57 / 57 Clean</div>
+          <div class="lbl">Zero Static-Config Violations</div>
+        </div>
+        <div class="kpi-card">
+          <div class="val">4 GB RAM</div>
+          <div class="lbl">Portable Core Docker Stack</div>
+        </div>
+      </div>
+
+      <h2><span class="sec-num">2</span> Gartner 5-Stage CTEM Lifecycle Implementation</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 14%;">CTEM Stage</th>
+            <th style="width: 54%;">Implemented Platform Capabilities</th>
+            <th style="width: 32%;">Key Modules &amp; UI Views</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Scope</strong></td>
+            <td>Default-deny Centralized Scope Guard requiring active, unexpired Rules of Engagement (<code>scope_allowlist</code>) with approver &amp; authorization reference for all external targets; isolated RFC1918 lab mode; interactive pre-flight target checker.</td>
+            <td><code>api/app/core/scope_guard.py</code><br/><code>/api/v1/scope</code><br/><strong>Assets &amp; Scope Guard</strong></td>
+          </tr>
+          <tr>
+            <td><strong>2. Discover</strong></td>
+            <td>UUID-anchored dynamic Asset Registry (6 asset types), 9 real scanner adapters running in parallel, WebSocket real-time scan log streaming (<code>/ws/scans/{job_id}</code>), and built-in per-asset cron scheduling.</td>
+            <td><code>worker/adapters/*</code><br/><code>worker/normalizer.py</code><br/><code>api/app/services/scheduler.py</code></td>
+          </tr>
+          <tr>
+            <td><strong>3. Prioritize</strong></td>
+            <td>Local FIRST EPSS &amp; CISA KEV cache (<code>intel_cache</code>) driving an explainable 0–100 risk score, P1–P4 priority buckets, and CVE-grouped exposure views with transparent score pills.</td>
+            <td><code>api/app/services/intel_sync.py</code><br/><code>api/app/services/risk_engine.py</code><br/><strong>Prioritized Risk Queue</strong></td>
+          </tr>
+          <tr>
+            <td><strong>4. Validate</strong></td>
+            <td>Human Validation Workbench with raw scanner evidence inspection, proof-of-concept file upload, and verdicts (<code>validated</code>, <code>false_positive</code>, <code>accepted_risk</code>) with persistent false-positive suppression.</td>
+            <td><code>/api/v1/findings/{id}/validate</code><br/><strong>Validation Workbench</strong></td>
+          </tr>
+          <tr>
+            <td><strong>5. Mobilize</strong></td>
+            <td>Closed-loop <code>TicketService</code> (GitHub Issues &amp; Jira-ready) that auto-opens tickets upon validation, prevents duplicate tickets, and <strong>auto-closes tickets</strong> when a remediation rescan marks findings <code>fixed</code>.</td>
+            <td><code>api/app/services/ticket_service.py</code><br/><strong>Tickets &amp; Audit Trail</strong><br/><strong>Executive Dashboard Exports</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2><span class="sec-num">3</span> System Architecture &amp; Resource Portability</h2>
+      <div class="arch-box">                        +------------------------------------------+
+                        |   Executive &amp; Security Analyst Browser   |
+                        |          http://localhost:3000           |
+                        +--------------------+---------------------+
+                                             | HTTP / WebSockets
+                        +--------------------v---------------------+
+                        |  ctem-ui (React 18 + Tailwind + Nginx)   |
+                        |  Dynamic Docker DNS (resolver 127.0.0.11)|
+                        +--------------------+---------------------+
+                                             | /api/ &amp; /ws/
+        +------------------------------------v------------------------------------+
+        |                  ctem-api (FastAPI + Python 3.12 + uv)                  |
+        |  • JWT Auth &amp; RBAC (admin / analyst / viewer)                           |
+        |  • Default-Deny Scope Guard &amp; Immutable Audit Logger                    |
+        |  • Built-in Minute-Aligned Background Cron Scheduler (Redis-Locked)     |
+        |  • Parallel Async Scan Orchestrator &amp; WebSocket Log Broadcaster         |
+        |  • Threat-Intel Sync (EPSS/KEV), Risk Engine &amp; Closed-Loop Ticketing    |
+        +-------------+-----------------------+------------------------+----------+
+                      |                       |                        |
+        +-------------v-----------+ +---------v----------+ +-----------v----------+
+        |     ctem-postgres       | |     ctem-redis     | |     ctem-worker      |
+        |     PostgreSQL 16       | |      Redis 7       | |  Celery Worker/Beat  |
+        |     (9 Core Tables)     | | Broker / Locks /   | |  + Unified Normalizer|
+        +-------------------------+ | Pub-Sub Telemetry  | +-----------+----------+
+                                    +--------------------+             |
+        +--------------------------------------------------------------v----------+
+        |            9 Real Security Scanner Adapters (Real-Only Mode)            |
+        |  Nmap | Nuclei | testssl/TLS | ZAP/HTTP DAST | Subfinder/CT | Trivy     |
+        |  Gitleaks | Semgrep | OpenVAS / Greenbone GMP (--profile openvas)       |
+        +-------------------------------------------------------------------------+</div>
+
+      <ul>
+        <li><strong>Core 4 GB Profile (Default):</strong> <code>docker compose up -d</code> launches <code>postgres</code>, <code>redis</code>, <code>api</code>, <code>worker</code>, and <code>ui</code> with 8 real live scanner integrations.</li>
+        <li><strong>Enterprise 8 GB+ Profile (Optional):</strong> <code>OPENVAS_ENABLED=true docker compose --profile openvas up -d</code> activates full Greenbone/OpenVAS GMP containers (<code>gvmd</code>, <code>ospd-openvas</code>, <code>notus-scanner</code>, <code>pg-gvm</code>, <code>redis-gvm</code>) with persistent NVT/SCAP/CERT feed volumes.</li>
+        <li><strong>Standardized Python Tooling:</strong> Both <code>api/</code> and <code>worker/</code> use <code>uv</code> (<code>ghcr.io/astral-sh/uv</code>) and <code>pyproject.toml</code>.</li>
+      </ul>
+
+      <div class="page-break"></div>
+
+      <h2><span class="sec-num">4</span> Database Schema &amp; Deduplication Model (9 Tables)</h2>
+      <p>Provisioned via Alembic (<code>0001_initial_ctem_schema.py</code>) on PostgreSQL 16:</p>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 6%;">#</th>
+            <th style="width: 22%;">Table Name</th>
+            <th style="width: 72%;">Purpose &amp; Architectural Guarantees</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td><code>assets</code></td><td>UUID-anchored scannable targets (<code>asset_type</code>, mutable <code>target</code> &amp; <code>ports</code>, JSONB <code>business_context</code> &amp; <code>enabled_scanners</code>, <code>schedule_cron</code>).</td></tr>
+          <tr><td>2</td><td><code>scope_allowlist</code></td><td>RoE authorization records (<code>pattern</code>, <code>approved_by</code>, <code>authorization_ref</code>, <code>expires_at</code>, <code>is_active</code>).</td></tr>
+          <tr><td>3</td><td><code>scan_jobs</code></td><td>Execution telemetry (<code>queued</code>, <code>running</code>, <code>completed</code>, <code>failed</code>, <code>blocked_by_scope</code>) plus JSONB summary &amp; captured logs.</td></tr>
+          <tr><td>4</td><td><code>findings</code></td><td>Normalized exposures enforcing unique key <strong><code>(asset_id, scanner, fingerprint)</code></strong> so IP/port changes produce <strong>0 duplicates</strong>; tracks risk score, priority, status, and validation state.</td></tr>
+          <tr><td>5</td><td><code>intel_cache</code></td><td>Local PostgreSQL cache of FIRST EPSS scores/percentiles and CISA KEV flags &amp; due dates keyed by <code>cve_id</code>.</td></tr>
+          <tr><td>6</td><td><code>validations</code></td><td>Analyst validation decisions (<code>validated</code>, <code>false_positive</code>, <code>accepted_risk</code>), review notes, and uploaded proof paths.</td></tr>
+          <tr><td>7</td><td><code>tickets</code></td><td>Closed-loop GitHub Issues &amp; Jira ticket links tracking <code>open</code> / <code>closed</code> state and closure timestamps.</td></tr>
+          <tr><td>8</td><td><code>users</code></td><td>Authenticated platform accounts with bcrypt password hashing and RBAC roles (<code>admin</code>, <code>analyst</code>, <code>viewer</code>).</td></tr>
+          <tr><td>9</td><td><code>audit_logs</code></td><td>Immutable structured audit trail recording logins, scope blocks/allows, scan jobs, validations, and ticket actions.</td></tr>
+        </tbody>
+      </table>
+
+      <h2><span class="sec-num">5</span> Multi-Scanner Live Discovery Engine (All 9 Adapters)</h2>
+      <div class="callout">
+        <strong>100% Real-Scan Policy (<code>ALLOW_SIMULATED_FALLBACK=false</code>):</strong> Every scanner runs live inspection against authorized targets. Scanners automatically skip incompatible asset types (e.g., Gitleaks/Semgrep skip non-Git targets; Subfinder skips bare IPs) rather than generating synthetic data.
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 19%;">Scanner</th>
+            <th style="width: 24%;">Supported Asset Types</th>
+            <th style="width: 57%;">Live Execution Method &amp; Checks</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Nmap</strong></td><td><code>host_ip</code>, <code>cidr</code>, <code>web_url</code>, <code>domain</code></td><td>Live <code>nmap 7.95 -Pn -sV</code> service/version detection and exposed high-risk service classification (Telnet, FTP, rlogin, SMB, VNC, unauthenticated DBs).</td></tr>
+          <tr><td><strong>Nuclei</strong></td><td><code>web_url</code>, <code>host_ip</code>, <code>domain</code></td><td>Live <code>nuclei v3.3.7</code> using persistent <code>nuclei_templates</code> volume (<code>v10.5.3</code>) executing targeted security-header, tech-detect, exposed config, and SSL templates.</td></tr>
+          <tr><td><strong>testssl / TLS</strong></td><td><code>web_url</code>, <code>domain</code>, <code>host_ip</code></td><td>Live TLS/SSL handshake evaluating protocol versions, weak ciphers, certificate chain trust, legacy TLS 1.0/1.1 acceptance, and exact days to expiry.</td></tr>
+          <tr><td><strong>OWASP ZAP / DAST</strong></td><td><code>web_url</code>, <code>domain</code>, <code>host_ip</code></td><td>Live ZAP daemon API or real Python <code>httpx</code> HTTP DAST auditing CSP, HSTS, X-Frame-Options, Referrer/Permissions-Policy, version headers, CORS, cookies, and sensitive paths (<code>/.env</code>, <code>/.git/HEAD</code>, <code>/phpinfo.php</code>).</td></tr>
+          <tr><td><strong>Subfinder + httpx</strong></td><td><code>domain</code>, <code>web_url</code></td><td>Live CLI or <code>crt.sh</code> Certificate Transparency subdomain enumeration + live HTTP/HTTPS endpoint probing.</td></tr>
+          <tr><td><strong>Trivy</strong></td><td><code>container_image</code>, <code>git_repo</code></td><td>Live <code>trivy v0.77.0</code> container image &amp; repository vulnerability, IaC, and secret analysis.</td></tr>
+          <tr><td><strong>Gitleaks</strong></td><td><code>git_repo</code></td><td>Live <code>git clone</code> + <code>gitleaks v8.21.2</code> commit-history secret detection with masked secret evidence.</td></tr>
+          <tr><td><strong>Semgrep / SAST</strong></td><td><code>git_repo</code></td><td>Live <code>git clone</code> + multi-language static analysis pattern scanning for insecure source patterns.</td></tr>
+          <tr><td><strong>OpenVAS (GMP)</strong></td><td><code>host_ip</code>, <code>cidr</code>, <code>web_url</code>, <code>domain</code></td><td>Live <code>python-gvm</code> GMP integration running "Full and fast" scans and parsing XML CVEs + Quality of Detection (QoD %) when <code>OPENVAS_ENABLED=true</code>.</td></tr>
+        </tbody>
+      </table>
+
+      <h2><span class="sec-num">6</span> Explainable Threat-Informed Risk Prioritization Engine</h2>
+      <div class="formula-box">
+        RiskScore = min(100, BaseCVSS &times; max(EPSS, 0.02) &times; BusinessMultiplier &times; KEVBoost &times; QoDWeight &times; 2.5)
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 24%;">Scoring Component</th>
+            <th style="width: 76%;">Exact Platform Formula &amp; Multipliers (<code>api/app/services/risk_engine.py</code>)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Base CVSS</strong></td><td>Reported CVSS (<code>0.0–10.0</code>) or severity fallback: Critical <code>9.5</code>, High <code>8.0</code>, Medium <code>5.5</code>, Low <code>3.0</code>, Info <code>0.5</code>.</td></tr>
+          <tr><td><strong>EPSS Factor</strong></td><td>FIRST EPSS probability (<code>0.0–1.0</code>) from local <code>intel_cache</code>, with floor <code>0.02</code>.</td></tr>
+          <tr><td><strong>Business Multiplier</strong></td><td>Max tag on asset: <code>internet-facing</code> = <strong>2.0x</strong>, <code>pii</code> = <strong>1.8x</strong>, <code>internal-prod</code> = <strong>1.2x</strong>, <code>internal-dev</code> = <strong>0.5x</strong> (default <code>1.0x</code>).</td></tr>
+          <tr><td><strong>CISA KEV Boost</strong></td><td><strong>2.0x</strong> if CVE is in CISA Known Exploited Vulnerabilities catalog; otherwise <code>1.0x</code>.</td></tr>
+          <tr><td><strong>QoD Weight</strong></td><td><code>0.5 + 0.5 &times; (QoD / 100)</code> — scales confidence from OpenVAS Quality of Detection percentage.</td></tr>
+          <tr>
+            <td><strong>Priority Buckets</strong></td>
+            <td>
+              <span class="badge badge-p1">P1</span> KEV or Score &ge; 40 &nbsp;
+              <span class="badge badge-p2">P2</span> 20 – 39.99 &nbsp;
+              <span class="badge badge-p3">P3</span> 8 – 19.99 &nbsp;
+              <span class="badge badge-p4">P4</span> &lt; 8
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="page-break"></div>
+
+      <h2><span class="sec-num">7</span> Engineering Challenges Diagnosed &amp; Permanently Resolved</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 25%;">Issue Encountered</th>
+            <th style="width: 35%;">Root Cause</th>
+            <th style="width: 40%;">Permanent Engineering Fix</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong><code>502 Bad Gateway</code> on Login after API Restart</strong></td>
+            <td>Nginx statically cached <code>ctem-api</code>'s container IP at startup; recreating <code>api</code> issued a new Docker IP.</td>
+            <td>Added Docker embedded DNS <code>resolver 127.0.0.11 valid=10s ipv6=off</code> with dynamic <code>$api_upstream</code> in <code>ui/nginx.conf.template</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Hourly Cron Scans Not Auto-Triggering</strong></td>
+            <td>Celery's repeated <code>asyncio.run()</code> calls reused a global SQLAlchemy pool bound to a closed event loop, and <code>ctem-api</code> had no built-in ticker.</td>
+            <td>Added <code>engine.dispose()</code> cleanup per Celery task, built a minute-aligned background cron loop inside <code>ctem-api</code> lifespan, and synchronized both with a Redis minute-lock.</td>
+          </tr>
+          <tr>
+            <td><strong><code>504 Gateway Time-out</code> on Live Multi-Scans</strong></td>
+            <td>Synchronous live scans exceeded Nginx's default 60-second proxy read timeout.</td>
+            <td>Raised Nginx <code>proxy_read_timeout</code> to <code>600s</code> and switched scan execution to parallel async tasks (<code>run_async: true</code> + <code>asyncio.gather</code>) with 4s UI auto-polling.</td>
+          </tr>
+          <tr>
+            <td><strong>Nuclei 240s Scan Timeouts</strong></td>
+            <td>Parsing 10,000+ YAML templates exhausted CPU on lightweight hosts.</td>
+            <td>Persisted templates in the <code>nuclei_templates</code> volume (<code>v10.5.3</code>) and targeted fast high-signal template suites.</td>
+          </tr>
+          <tr>
+            <td><strong><code>uv</code> Bytecode Compilation Timeout</strong></td>
+            <td><code>UV_COMPILE_BYTECODE=1</code> spawned 12 parallel Python workers during build on an 8 GB host.</td>
+            <td>Set <code>UV_COMPILE_BYTECODE=0</code> in <code>api/Dockerfile</code> and isolated scanner binary downloads into cached layers.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2><span class="sec-num">8</span> Delivery Milestones &amp; Verification Matrix</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 12%;">Phase</th>
+            <th style="width: 44%;">Deliverables Completed</th>
+            <th style="width: 28%;">Verification Suite</th>
+            <th style="width: 16%;">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Phase 1</strong></td><td>Docker Compose, <code>.env</code> parameterization, Alembic DB, JWT Auth &amp; RBAC (<code>T1.1–T1.4</code>)</td><td><code>api/tests/test_phase1.py</code></td><td><span class="badge badge-done">Complete</span></td></tr>
+          <tr><td><strong>Phase 2</strong></td><td>Default-Deny Scope Guard, Asset CRUD, EPSS/KEV Sync, Risk Engine (<code>T2.1–T2.4</code>)</td><td><code>api/tests/test_phase2.py</code></td><td><span class="badge badge-done">Complete</span></td></tr>
+          <tr><td><strong>Phase 3</strong></td><td>Unified Normalizer, 9 Real Scanner Adapters, WebSocket Streaming (<code>T3.1–T3.7</code>)</td><td><code>api/tests/test_phase3.py</code></td><td><span class="badge badge-done">Complete</span></td></tr>
+          <tr><td><strong>Phase 4</strong></td><td>Validation Workbench, Closed-Loop GitHub/Jira Ticketing, Cron Scheduler (<code>T4.1–T4.3</code>)</td><td><code>api/tests/test_phase4.py</code></td><td><span class="badge badge-done">Complete</span></td></tr>
+          <tr><td><strong>Phase 5</strong></td><td>Custom React + TypeScript + Tailwind Executive UI &amp; PDF/HTML/CSV Exports (<code>T5.1–T5.6</code>)</td><td>Live verified on <code>:3000</code></td><td><span class="badge badge-done">Complete</span></td></tr>
+          <tr><td><strong>Phase 6</strong></td><td>4 GB Portability, IP-Change 0-Duplicate Proof, Closed-Loop E2E &amp; Static Audit (<code>T6.1–T6.3</code>)</td><td><code>test_phase6_e2e_portability.py</code><br/>57 files audited (0 violations)</td><td><span class="badge badge-done">Complete</span></td></tr>
+        </tbody>
+      </table>
+
+      <h2><span class="sec-num">9</span> Quick Deployment &amp; Senior Walkthrough Runbook</h2>
+      <pre class="cmd"># 1. Start the portable CTEM stack (4 GB core profile)
+cd ctem
+docker compose up -d
+
+# 2. Verify live containers and built-in cron scheduler
+docker compose ps
+docker compose logs --tail=20 api
+
+# 3. Optional: Run full Phase 1–6 automated pytest verification suite
+docker compose exec api pytest -v</pre>
+      <ol>
+        <li>Open <strong><code>http://localhost:3000</code></strong> (Executive Console) and <strong><code>http://localhost:8000/docs</code></strong> (OpenAPI Swagger).</li>
+        <li>Demonstrate <strong>Scope Guard</strong> blocking an unapproved external domain (<code>blocked_by_scope</code> in Audit Trail).</li>
+        <li>Trigger live parallel scans and show automated hourly cron scheduling (<code>0 */1 * * *</code>) against the local authorized <code>lab-metasploitable2</code> target.</li>
+        <li>Review the CVE-grouped <strong>Prioritized Risk Queue</strong>, validate an exposure with proof upload to open a tracked GitHub Issue, and demonstrate automatic ticket closure on remediation rescan.</li>
+        <li><strong>Attach Appendix A (Live Findings):</strong> On the <strong>Executive Dashboard</strong>, select the desired asset scope (e.g., <code>metasploitable2</code> or All Assets) and attach the exported <strong>PDF Report</strong> and <strong>Excel CSV</strong> alongside this technical submission report.</li>
+      </ol>
+    </main>
+
+    <footer class="footer">
+      <span>CTEM Platform (v2) — Portable Continuous Threat Exposure Management</span>
+      <span>Prepared December 8, 2026 &bull; Spec-Driven Delivery Complete</span>
+    </footer>
+  </div>
+</body>
+</html>

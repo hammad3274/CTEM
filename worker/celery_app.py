@@ -56,7 +56,7 @@ def run_scan_job_task(
     options: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Celery task executing a single ScanJob via ScanOrchestrator."""
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import AsyncSessionLocal, engine
     from app.services.scan_orchestrator import (
         ScanOrchestrator,
         register_ticket_closer_hook,
@@ -66,18 +66,21 @@ def run_scan_job_task(
     register_ticket_closer_hook(_scan_orchestrator_ticket_closer)
 
     async def _run() -> Dict[str, Any]:
-        async with AsyncSessionLocal() as db:
-            job = await ScanOrchestrator.execute_scan_job(
-                db,
-                uuid.UUID(job_id),
-                actor_id=uuid.UUID(actor_id) if actor_id else None,
-                options=options,
-            )
-            return {
-                "job_id": str(job.id),
-                "status": job.status.value,
-                "summary": job.summary,
-            }
+        try:
+            async with AsyncSessionLocal() as db:
+                job = await ScanOrchestrator.execute_scan_job(
+                    db,
+                    uuid.UUID(job_id),
+                    actor_id=uuid.UUID(actor_id) if actor_id else None,
+                    options=options,
+                )
+                return {
+                    "job_id": str(job.id),
+                    "status": job.status.value,
+                    "summary": job.summary,
+                }
+        finally:
+            await engine.dispose()
 
     return asyncio.run(_run())
 
@@ -85,12 +88,15 @@ def run_scan_job_task(
 @celery_app.task(name="ctem.sync_threat_intel")
 def sync_threat_intel_task() -> Dict[str, Any]:
     """Periodic Celery task syncing FIRST EPSS & CISA KEV feeds into PostgreSQL."""
-    from app.db.session import AsyncSessionLocal
+    from app.db.session import AsyncSessionLocal, engine
     from app.services.intel_sync import IntelSyncService
 
     async def _run() -> Dict[str, Any]:
-        async with AsyncSessionLocal() as db:
-            return await IntelSyncService.sync_feeds(db)
+        try:
+            async with AsyncSessionLocal() as db:
+                return await IntelSyncService.sync_feeds(db)
+        finally:
+            await engine.dispose()
 
     return asyncio.run(_run())
 
@@ -98,7 +104,9 @@ def sync_threat_intel_task() -> Dict[str, Any]:
 @celery_app.task(name="ctem.dispatch_scheduled_asset_scans")
 def dispatch_scheduled_asset_scans_task() -> Dict[str, Any]:
     """Periodic Celery task evaluating per-asset `schedule_cron` and triggering scans (T4.3)."""
-    from app.db.session import AsyncSessionLocal
+    from datetime import datetime, timezone
+
+    from app.db.session import AsyncSessionLocal, engine
     from app.services.scan_orchestrator import register_ticket_closer_hook
     from app.services.scheduler import PlatformSchedulerService
     from app.services.ticket_service import _scan_orchestrator_ticket_closer
@@ -106,7 +114,15 @@ def dispatch_scheduled_asset_scans_task() -> Dict[str, Any]:
     register_ticket_closer_hook(_scan_orchestrator_ticket_closer)
 
     async def _run() -> Dict[str, Any]:
-        async with AsyncSessionLocal() as db:
-            return await PlatformSchedulerService.dispatch_scheduled_scans(db)
+        try:
+            tick_time = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+            if not await PlatformSchedulerService.try_acquire_minute_lock(tick_time):
+                return {"skipped": True, "reason": "already_dispatched_for_minute"}
+            async with AsyncSessionLocal() as db:
+                return await PlatformSchedulerService.dispatch_scheduled_scans(
+                    db, now=tick_time
+                )
+        finally:
+            await engine.dispose()
 
     return asyncio.run(_run())

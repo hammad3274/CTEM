@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from typing import Any
@@ -17,6 +18,7 @@ from app.db.session import AsyncSessionLocal, get_db
 from app.routers import assets, auth, dashboard, findings, scans, scheduler, scope, tickets
 from app.services.intel_sync import IntelSyncService
 from app.services.scan_orchestrator import register_ticket_closer_hook
+from app.services.scheduler import PlatformSchedulerService
 from app.services.ticket_service import _scan_orchestrator_ticket_closer
 
 logging.basicConfig(level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO))
@@ -63,7 +65,15 @@ async def bootstrap_platform_state() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await bootstrap_platform_state()
-    yield
+    scheduler_task = asyncio.create_task(PlatformSchedulerService.run_background_loop())
+    try:
+        yield
+    finally:
+        scheduler_task.cancel()
+        try:
+            await scheduler_task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(
