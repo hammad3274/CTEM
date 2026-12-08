@@ -13,7 +13,7 @@ import {
   ShieldAlert,
   TicketCheck,
 } from "lucide-react";
-import { ctemApi, DashboardSummary, ExposureGroup } from "../api/client";
+import { Asset, ctemApi, DashboardSummary, ExposureGroup } from "../api/client";
 import { PriorityBadge, RiskBreakdownPills, SeverityBadge } from "../components/Badges";
 
 interface DashboardProps {
@@ -25,21 +25,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onSelectFindingForValidation,
   onNavigateTab,
 }) => {
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [selectedAssetId, setSelectedAssetId] = useState<string>("");
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [topGroups, setTopGroups] = useState<ExposureGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = async () => {
+  const selectedAsset = assets.find((a) => a.id === selectedAssetId) || null;
+
+  const loadData = async (assetIdFilter: string = selectedAssetId) => {
     setLoading(true);
     setError(null);
     try {
-      const [sumData, groupsData] = await Promise.all([
-        ctemApi.getDashboardSummary(),
-        ctemApi.listGroupedFindings(),
+      const groupParams = assetIdFilter ? `asset_id=${encodeURIComponent(assetIdFilter)}` : "";
+      const [assetsData, sumData, groupsData] = await Promise.all([
+        ctemApi.listAssets(),
+        ctemApi.getDashboardSummary(assetIdFilter || undefined),
+        ctemApi.listGroupedFindings(groupParams),
       ]);
+      setAssets(assetsData);
       setSummary(sumData);
-      setTopGroups(groupsData.slice(0, 10));
+      setTopGroups(groupsData.slice(0, 25));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load dashboard");
     } finally {
@@ -48,8 +55,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
   };
 
   useEffect(() => {
-    void loadData();
-  }, []);
+    void loadData(selectedAssetId);
+  }, [selectedAssetId]);
+
+  const getReportScopeLabel = () =>
+    selectedAsset
+      ? `${selectedAsset.name} (${selectedAsset.target})`
+      : "All Monitored Assets (Portfolio Overview)";
+
+  const getReportFileSlug = () =>
+    selectedAsset
+      ? selectedAsset.name.toLowerCase().replace(/[^a-z0-9-_]+/g, "-")
+      : "all-assets";
 
   const buildExecutiveHtmlReport = (autoPrint: boolean): string => {
     if (!summary) return "";
@@ -118,6 +135,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     <div class="header">
       <div>
         <h1>CTEM Platform — Executive Threat Exposure Report</h1>
+        <p><strong>Target Scope:</strong> ${getReportScopeLabel()}</p>
         <p>Continuous Threat Exposure Management: Scope → Discover → Prioritize → Validate → Mobilize</p>
       </div>
       <div class="meta">
@@ -208,7 +226,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `ctem-executive-report-${nowStr}.html`;
+    a.download = `ctem-executive-report-${getReportFileSlug()}-${nowStr}.html`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -218,6 +236,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const nowStr = new Date().toISOString().slice(0, 10);
     const headers = [
       "Rank",
+      "Scope",
       "Priority",
       "Group_or_CVE",
       "Title",
@@ -233,9 +252,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
     ];
     const escapeCsv = (val: unknown) =>
       `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const scopeText = selectedAsset ? selectedAsset.name : "All Assets";
     const rows = topGroups.map((g, i) =>
       [
         i + 1,
+        scopeText,
         g.priority,
         g.group_key,
         g.title,
@@ -257,7 +278,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `ctem-executive-exposures-${nowStr}.csv`;
+    a.download = `ctem-executive-exposures-${getReportFileSlug()}-${nowStr}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -311,8 +332,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={selectedAssetId}
+            onChange={(e) => setSelectedAssetId(e.target.value)}
+            className="px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-cyan-500/40 text-slate-800 dark:text-cyan-300"
+            title="Filter Executive Dashboard & Export Report to a specific asset"
+          >
+            <option value="">All Assets (Portfolio Report)</option>
+            {assets.map((a) => (
+              <option key={a.id} value={a.id}>
+                Asset Only: {a.name} ({a.target})
+              </option>
+            ))}
+          </select>
           <button
-            onClick={() => void loadData()}
+            onClick={() => void loadData(selectedAssetId)}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
           >
             <RefreshCw className="w-3.5 h-3.5" />

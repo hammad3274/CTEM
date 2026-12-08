@@ -13,9 +13,9 @@ from adapters.base import (
 
 class TrivyAdapter(ScannerAdapter):
     """
-    Trivy Container Image, IaC & Secret Scanner Adapter (T3.6):
-    - Executes `trivy image/fs --scanners vuln,secret,misconfig -f json`
-    - Parses `Results[].Vulnerabilities[]`, `Results[].Secrets[]`, and `Results[].Misconfigurations[]`.
+    Trivy Container Image, Git Repo, IaC & Secret Scanner Adapter (T3.6):
+    - Executes real `trivy image` (for `container_image`) or `trivy repo` (for `git_repo`)
+    - Cleanly skips incompatible target types (`web_url`, `host_ip`, `domain`, `cidr`) with 0 fake findings.
     """
 
     scanner_name = "trivy"
@@ -111,7 +111,7 @@ class TrivyAdapter(ScannerAdapter):
                             "rule_id": rule_id,
                             "category": sec.get("Category"),
                             "start_line": start_line,
-                            "match": sec.get("Match", "***REDACTED***"),
+                            "match": "***REDACTED***",
                         },
                     )
                 )
@@ -199,7 +199,6 @@ class TrivyAdapter(ScannerAdapter):
         options: Optional[Dict[str, Any]] = None,
     ) -> AdapterExecutionResult:
         opts = options or {}
-        await self.emit_log(log, f"[Trivy] Scanning container/IaC target '{target}'")
 
         if opts.get("raw_json"):
             findings = self.parse_json_report(str(opts["raw_json"]), default_target=target)
@@ -209,33 +208,79 @@ class TrivyAdapter(ScannerAdapter):
                 raw_output_summary={"mode": "json_import", "count": len(findings)},
             )
 
-        if self.binary_available("trivy") and not opts.get("simulate"):
+        if opts.get("simulate"):
+            sample_json = self.build_sample_json_report(target)
+            findings = self.parse_json_report(sample_json, default_target=target)
+            return AdapterExecutionResult(
+                scanner=self.scanner_name,
+                findings=findings,
+                raw_output_summary={"mode": "simulated", "count": len(findings)},
+            )
+
+        if asset_type not in ("container_image", "git_repo"):
+            await self.emit_log(
+                log,
+                f"[Trivy] Skipped: Trivy scans 'container_image' or 'git_repo' targets (not '{asset_type}'). Returning 0 findings.",
+            )
+            return AdapterExecutionResult(
+                scanner=self.scanner_name,
+                findings=[],
+                raw_output_summary={"mode": "skipped_incompatible_asset_type", "count": 0},
+            )
+
+        if self.binary_available("trivy"):
+            subcmd = "repo" if asset_type == "git_repo" else "image"
+            cmd = [
+                "trivy",
+                subcmd,
+                "--scanners",
+                "vuln,secret,misconfig",
+                "-f",
+                "json",
+                "-q",
+                target,
+            ]
             try:
-                cmd = [
-                    "trivy",
-                    "image",
-                    "--scanners",
-                    "vuln,secret,misconfig",
-                    "-f",
-                    "json",
-                    "-q",
-                    target,
-                ]
-                _, stdout_text, _ = await self.run_subprocess(cmd, timeout=240, log=log)
-                findings = self.parse_json_report(stdout_text, default_target=target)
-                return AdapterExecutionResult(
-                    scanner=self.scanner_name,
-                    findings=findings,
-                    raw_output_summary={"mode": "cli_live", "count": len(findings)},
+                await self.emit_log(log, f"[Trivy] Executing LIVE scan: {' '.join(cmd)}")
+                rc, stdout_text, stderr_text = await self.run_subprocess(
+                    cmd, timeout=240, log=log
+                )
+                if stdout_text.strip().startswith("{"):
+                    findings = self.parse_json_report(stdout_text, default_target=target)
+                    await self.emit_log(
+                        log,
+                        f"[Trivy] LIVE {subcmd} scan completed (rc={rc}) with {len(findings)} real finding(s).",
+                    )
+                    return AdapterExecutionResult(
+                        scanner=self.scanner_name,
+                        findings=findings,
+                        raw_output_summary={"mode": "cli_live", "count": len(findings)},
+                    )
+                await self.emit_log(
+                    log, f"[Trivy] Live scan produced no JSON report (rc={rc}): {stderr_text.strip()[:200]}"
                 )
             except Exception as exc:
-                await self.emit_log(log, f"[Trivy] CLI fallback ({exc})")
+                await self.emit_log(log, f"[Trivy] Live scan error ({exc}). Returning 0 findings.")
+            return AdapterExecutionResult(
+                scanner=self.scanner_name,
+                findings=[],
+                raw_output_summary={"mode": "cli_live_empty", "count": 0},
+            )
 
-        sample_json = self.build_sample_json_report(target)
-        findings = self.parse_json_report(sample_json, default_target=target)
-        await self.emit_log(log, f"[Trivy] Found {len(findings)} container/IaC exposure(s).")
+        if self.allow_simulated_fallback(opts):
+            sample_json = self.build_sample_json_report(target)
+            findings = self.parse_json_report(sample_json, default_target=target)
+            return AdapterExecutionResult(
+                scanner=self.scanner_name,
+                findings=findings,
+                raw_output_summary={"mode": "simulated", "count": len(findings)},
+            )
+
+        await self.emit_log(
+            log, "[Trivy] Binary not installed in container. Rebuild 'api' to enable live Trivy scans (0 fake findings emitted)."
+        )
         return AdapterExecutionResult(
             scanner=self.scanner_name,
-            findings=findings,
-            raw_output_summary={"mode": "simulated", "count": len(findings)},
+            findings=[],
+            raw_output_summary={"mode": "binary_missing", "count": 0},
         )

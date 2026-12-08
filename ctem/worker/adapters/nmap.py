@@ -303,14 +303,21 @@ class NmapAdapter(ScannerAdapter):
             except Exception as exc:
                 await self.emit_log(log, f"[Nmap] Live scan error ({exc})")
 
-        sample_xml = self.build_sample_xml(host, ports=ports)
-        findings = self.parse_xml_output(sample_xml, default_host=host)
+        if self.allow_simulated_fallback(opts):
+            sample_xml = self.build_sample_xml(host, ports=ports)
+            findings = self.parse_xml_output(sample_xml, default_host=host)
+            return AdapterExecutionResult(
+                scanner=self.scanner_name,
+                findings=findings,
+                raw_output_summary={"mode": "simulated", "count": len(findings)},
+            )
+
         await self.emit_log(
             log,
-            f"[Nmap] (Simulated fallback — nmap binary unavailable) Identified {len(findings)} service(s).",
+            "[Nmap] Live scan did not complete or nmap binary unavailable (0 fake findings emitted).",
         )
         return AdapterExecutionResult(
             scanner=self.scanner_name,
-            findings=findings,
-            raw_output_summary={"mode": "simulated", "count": len(findings)},
+            findings=[],
+            raw_output_summary={"mode": "unavailable", "count": 0},
         )

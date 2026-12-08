@@ -305,8 +305,12 @@ export const ctemApi = {
     apiRequest<AuditLogEntry[]>(`/auth/audit-logs?limit=${limit}`),
 
   // Dashboard
-  getDashboardSummary: () =>
-    apiRequest<DashboardSummary>("/dashboard/summary"),
+  getDashboardSummary: (assetId?: string) =>
+    apiRequest<DashboardSummary>(
+      assetId
+        ? `/dashboard/summary?asset_id=${encodeURIComponent(assetId)}`
+        : "/dashboard/summary"
+    ),
 
   // Assets & Scope Guard
   listAssets: () => apiRequest<Asset[]>("/assets"),
