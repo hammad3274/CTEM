@@ -64,6 +64,7 @@ export const Assets: React.FC = () => {
   const [editingAsset, setEditingAsset] = useState<Asset | null>(null);
   const [editTarget, setEditTarget] = useState("");
   const [editPorts, setEditPorts] = useState("");
+  const [editCron, setEditCron] = useState("");
   const [editContext, setEditContext] = useState<string[]>([]);
 
   // New Scope Allowlist State
@@ -92,6 +93,11 @@ export const Assets: React.FC = () => {
       setAssets(assetsData);
       setScopeList(scopeData);
       setScanJobs(jobsData.slice(0, 15));
+      setActiveLogJob((prev) => {
+        if (!prev) return prev;
+        const fresh = jobsData.find((j) => j.id === prev.id);
+        return fresh || prev;
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load assets");
     } finally {
@@ -107,6 +113,25 @@ export const Assets: React.FC = () => {
       }
     };
   }, []);
+
+  // Auto-refresh Recent Scan Jobs every 4 seconds while any job is queued or running
+  useEffect(() => {
+    const hasActiveJob = scanJobs.some(
+      (j) => j.status === "queued" || j.status === "running"
+    );
+    if (!hasActiveJob) return;
+    const timer = setInterval(() => {
+      void ctemApi.listScans().then((jobsData) => {
+        setScanJobs(jobsData.slice(0, 15));
+        setActiveLogJob((prev) => {
+          if (!prev) return prev;
+          const updated = jobsData.find((j) => j.id === prev.id);
+          return updated || prev;
+        });
+      });
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [scanJobs]);
 
   const toggleItem = (
     list: string[],
@@ -147,6 +172,7 @@ export const Assets: React.FC = () => {
     setEditingAsset(asset);
     setEditTarget(asset.target);
     setEditPorts(asset.ports || "");
+    setEditCron(asset.schedule_cron || "");
     setEditContext(asset.business_context);
   };
 
@@ -157,6 +183,7 @@ export const Assets: React.FC = () => {
       await ctemApi.updateAsset(editingAsset.id, {
         target: editTarget,
         ports: editPorts || null,
+        schedule_cron: editCron || null,
         business_context: editContext,
       });
       setEditingAsset(null);
@@ -187,15 +214,25 @@ export const Assets: React.FC = () => {
       if (logResp.logs && logResp.logs.length > 0) {
         setLiveLogs(logResp.logs);
       }
+      if (logResp.status) {
+        setActiveLogJob((prev) =>
+          prev && prev.id === job.id
+            ? { ...prev, status: logResp.status as ScanJob["status"] }
+            : prev
+        );
+      }
     } catch {
       // ignore if WebSocket handles it
     }
 
     try {
-      wsRef.current = ctemApi.connectScanLogWebSocket(job.id, (line) => {
+      wsRef.current = ctemApi.connectScanLogWebSocket(job.id, (line, event) => {
         setLiveLogs((prev) =>
           prev.includes(line) ? prev : [...prev, line]
         );
+        if (event === "done") {
+          void loadAll();
+        }
       });
     } catch {
       // fallback already populated from getScanLogs
@@ -572,7 +609,7 @@ export const Assets: React.FC = () => {
               Cancel
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div className="sm:col-span-2">
               <label className="block text-xs text-slate-400 mb-1">
                 New Target IP / Port / URL
@@ -592,6 +629,18 @@ export const Assets: React.FC = () => {
                 type="text"
                 value={editPorts}
                 onChange={(e) => setEditPorts(e.target.value)}
+                className="w-full px-3 py-1.5 rounded-lg text-xs font-mono bg-slate-900 border border-slate-700 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">
+                Cron Schedule
+              </label>
+              <input
+                type="text"
+                placeholder="0 */1 * * *"
+                value={editCron}
+                onChange={(e) => setEditCron(e.target.value)}
                 className="w-full px-3 py-1.5 rounded-lg text-xs font-mono bg-slate-900 border border-slate-700 text-white"
               />
             </div>
@@ -678,6 +727,11 @@ export const Assets: React.FC = () => {
                       {asset.ports && (
                         <div className="text-[10px] text-slate-400">
                           Ports: {asset.ports}
+                        </div>
+                      )}
+                      {asset.schedule_cron && (
+                        <div className="mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+                          Cron: {asset.schedule_cron}
                         </div>
                       )}
                     </td>

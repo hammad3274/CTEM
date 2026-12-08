@@ -328,26 +328,34 @@ class OpenVASAdapter(ScannerAdapter):
             except Exception as exc:
                 await self.emit_log(
                     log,
-                    f"[OpenVAS] gvmd unavailable ({exc}); falling back to local NVT signature evaluation.",
+                    f"[OpenVAS] Live gvmd connection failed ({exc}). Returning 0 findings (no simulated fallback).",
+                )
+                return AdapterExecutionResult(
+                    scanner=self.scanner_name,
+                    findings=[],
+                    external_task_id=None,
+                    raw_output_summary={"mode": "gmp_unavailable", "count": 0},
                 )
 
-        # 3. Lightweight profile fallback (--profile openvas not running)
-        task_id = f"gmp-sim-{uuid.uuid4().hex[:8]}"
-        await self.emit_log(
-            log, f"[OpenVAS] Created dynamic GMP Task {task_id} ('Full and fast' config)"
-        )
-        await self.emit_log(log, f"[OpenVAS] Task {task_id} progress: 35% — NVT service checks")
-        await self.emit_log(log, f"[OpenVAS] Task {task_id} progress: 100% — Exporting XML report")
+        # 3. Only emit sample XML when explicitly requested via simulate=True / ALLOW_SIMULATED_FALLBACK=true
+        if self.allow_simulated_fallback(opts):
+            task_id = f"gmp-sim-{uuid.uuid4().hex[:8]}"
+            sample_xml = self.build_sample_xml_report(target, ports=ports)
+            findings = self.parse_xml_report(sample_xml, default_target=host_target)
+            return AdapterExecutionResult(
+                scanner=self.scanner_name,
+                findings=findings,
+                external_task_id=task_id,
+                raw_output_summary={"mode": "simulated_gmp_xml", "count": len(findings)},
+            )
 
-        sample_xml = self.build_sample_xml_report(target, ports=ports)
-        findings = self.parse_xml_report(sample_xml, default_target=host_target)
         await self.emit_log(
             log,
-            f"[OpenVAS] Parsed {len(findings)} finding(s) with QoD scores from GMP XML report.",
+            "[OpenVAS] Skipped: OPENVAS_ENABLED=false. Start Greenbone with 'OPENVAS_ENABLED=true docker compose --profile openvas up -d' on an 8GB+ host for live GMP scanning (0 fake findings emitted).",
         )
         return AdapterExecutionResult(
             scanner=self.scanner_name,
-            findings=findings,
-            external_task_id=task_id,
-            raw_output_summary={"mode": "simulated_gmp_xml", "count": len(findings)},
+            findings=[],
+            external_task_id=None,
+            raw_output_summary={"mode": "disabled", "count": 0},
         )

@@ -155,19 +155,28 @@ async def trigger_scans(
 
     await db.commit()
 
+    async def _run_single_job(
+        jid: uuid.UUID,
+        actor_uuid: uuid.UUID,
+        opts: Optional[Dict[str, Any]],
+    ) -> None:
+        async with AsyncSessionLocal() as bg_db:
+            await ScanOrchestrator.execute_scan_job(
+                bg_db,
+                jid,
+                actor_id=actor_uuid,
+                options=opts,
+            )
+
     async def _run_jobs_in_background(
         job_ids: List[uuid.UUID],
         actor_uuid: uuid.UUID,
         opts: Optional[Dict[str, Any]],
     ) -> None:
-        async with AsyncSessionLocal() as bg_db:
-            for jid in job_ids:
-                await ScanOrchestrator.execute_scan_job(
-                    bg_db,
-                    jid,
-                    actor_id=actor_uuid,
-                    options=opts,
-                )
+        await asyncio.gather(
+            *(_run_single_job(jid, actor_uuid, opts) for jid in job_ids),
+            return_exceptions=True,
+        )
 
     results: List[ScanJobRead] = []
     if payload.run_async:

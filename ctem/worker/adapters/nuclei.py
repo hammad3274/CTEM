@@ -159,7 +159,24 @@ class NucleiAdapter(ScannerAdapter):
 
         if self.binary_available("nuclei") and not opts.get("simulate"):
             try:
+                from pathlib import Path
+
                 nuclei_target = target if "://" in target else f"http://{target}"
+                tpl_root = Path("/root/nuclei-templates")
+                fast_templates = [
+                    "http/misconfiguration/http-missing-security-headers.yaml",
+                    "http/technologies/tech-detect.yaml",
+                    "http/exposures/configs",
+                    "ssl/tls-version.yaml",
+                    "ssl/deprecated-tls.yaml",
+                    "ssl/expired-ssl.yaml",
+                ]
+                selected_tpls = [
+                    str(tpl_root / rel)
+                    for rel in fast_templates
+                    if (tpl_root / rel).exists()
+                ]
+
                 cmd = [
                     "nuclei",
                     "-u",
@@ -167,19 +184,28 @@ class NucleiAdapter(ScannerAdapter):
                     "-jsonl",
                     "-silent",
                     "-nc",
+                    "-duc",
                     "-timeout",
-                    "10",
+                    "5",
                     "-retries",
                     "1",
+                    "-c",
+                    "25",
                 ]
+                if selected_tpls:
+                    for tpl_path in selected_tpls:
+                        cmd.extend(["-t", tpl_path])
+                else:
+                    cmd.extend(["-tags", "headers,ssl,tech"])
+
                 await self.emit_log(log, f"[Nuclei] Executing LIVE scan: {' '.join(cmd)}")
                 rc, stdout_text, stderr_text = await self.run_subprocess(
-                    cmd, timeout=240, log=log
+                    cmd, timeout=180, log=log
                 )
                 findings = self.parse_jsonl_output(stdout_text, default_target=nuclei_target)
                 await self.emit_log(
                     log,
-                    f"[Nuclei] LIVE scan completed (rc={rc}) with {len(findings)} finding(s).",
+                    f"[Nuclei] LIVE scan completed (rc={rc}) with {len(findings)} real finding(s).",
                 )
                 return AdapterExecutionResult(
                     scanner=self.scanner_name,
@@ -189,13 +215,20 @@ class NucleiAdapter(ScannerAdapter):
             except Exception as exc:
                 await self.emit_log(log, f"[Nuclei] Live scan fallback ({exc})")
 
-        sample_jsonl = self.build_sample_jsonl(target)
-        findings = self.parse_jsonl_output(sample_jsonl, default_target=target)
+        if self.allow_simulated_fallback(opts):
+            sample_jsonl = self.build_sample_jsonl(target)
+            findings = self.parse_jsonl_output(sample_jsonl, default_target=target)
+            return AdapterExecutionResult(
+                scanner=self.scanner_name,
+                findings=findings,
+                raw_output_summary={"mode": "simulated", "count": len(findings)},
+            )
+
         await self.emit_log(
-            log, f"[Nuclei] Completed template scan with {len(findings)} finding(s)."
+            log, "[Nuclei] Live scan unavailable or timed out (0 fake findings emitted)."
         )
         return AdapterExecutionResult(
             scanner=self.scanner_name,
-            findings=findings,
-            raw_output_summary={"mode": "simulated", "count": len(findings)},
+            findings=[],
+            raw_output_summary={"mode": "unavailable", "count": 0},
         )

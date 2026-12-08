@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from typing import Dict
+import uuid
+from typing import Dict, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,15 +26,39 @@ router = APIRouter(prefix="/dashboard", tags=["Executive Dashboard"])
 
 @router.get("/summary", response_model=DashboardSummaryRead)
 async def get_dashboard_summary(
+    asset_id: Optional[uuid.UUID] = Query(
+        default=None,
+        description="Optional asset UUID to scope KPIs and executive report to a single asset",
+    ),
     db: AsyncSession = Depends(get_db),
     _: User = Depends(require_viewer),
 ) -> DashboardSummaryRead:
-    """Compute Executive Dashboard KPIs (Active Exposures, P1 Queue, KEV Count, Validation Rate, MTTR)."""
-    total_assets = (
-        await db.execute(select(func.count()).select_from(Asset))
-    ).scalar_one()
+    """Compute Executive Dashboard KPIs (Portfolio-wide or scoped to a single asset)."""
+    if asset_id is not None:
+        total_assets = (
+            await db.execute(
+                select(func.count()).select_from(Asset).where(Asset.id == asset_id)
+            )
+        ).scalar_one()
+        all_findings = (
+            await db.execute(select(Finding).where(Finding.asset_id == asset_id))
+        ).scalars().all()
+        finding_ids = [f.id for f in all_findings]
+        if finding_ids:
+            tickets = (
+                await db.execute(
+                    select(Ticket).where(Ticket.finding_id.in_(finding_ids))
+                )
+            ).scalars().all()
+        else:
+            tickets = []
+    else:
+        total_assets = (
+            await db.execute(select(func.count()).select_from(Asset))
+        ).scalar_one()
+        all_findings = (await db.execute(select(Finding))).scalars().all()
+        tickets = (await db.execute(select(Ticket))).scalars().all()
 
-    all_findings = (await db.execute(select(Finding))).scalars().all()
     active_findings = [
         f
         for f in all_findings
@@ -76,7 +101,6 @@ async def get_dashboard_summary(
         by_severity[sev_key] = by_severity.get(sev_key, 0) + 1
         by_scanner[f.scanner] = by_scanner.get(f.scanner, 0) + 1
 
-    tickets = (await db.execute(select(Ticket))).scalars().all()
     open_tickets = sum(1 for t in tickets if t.status == TicketStatus.open)
     closed_tickets = [
         t for t in tickets if t.status == TicketStatus.closed and t.closed_at and t.created_at
